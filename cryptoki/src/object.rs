@@ -1262,10 +1262,15 @@ impl TryFrom<CK_ATTRIBUTE> for Attribute {
                 if val.len() % size_of::<CK_MECHANISM_TYPE>() != 0 {
                     return Err(Error::InvalidValue);
                 }
+                // The list is data the token holds: an entry this crate has no name for (a
+                // standard mechanism it does not map, or a vendor one) is kept as its value
+                // rather than failing the whole attribute.
                 let types = val
                     .chunks_exact(size_of::<CK_MECHANISM_TYPE>())
                     .map(|bytes| -> Result<MechanismType> {
-                        CK_MECHANISM_TYPE::from_ne_bytes(bytes.try_into()?).try_into()
+                        Ok(MechanismType::from_raw(CK_MECHANISM_TYPE::from_ne_bytes(
+                            bytes.try_into()?,
+                        )))
                     })
                     .collect::<Result<Vec<_>>>()?;
                 Ok(Attribute::AllowedMechanisms(types))

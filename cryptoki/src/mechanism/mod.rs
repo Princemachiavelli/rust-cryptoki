@@ -505,6 +505,12 @@ impl MechanismType {
         }
     }
 
+    /// A mechanism type of any value, whether or not this crate has a name for it, for values
+    /// a token reports as data (such as the entries of `CKA_ALLOWED_MECHANISMS`).
+    pub(crate) fn from_raw(val: CK_MECHANISM_TYPE) -> MechanismType {
+        MechanismType { val }
+    }
+
     pub(crate) fn stringify(mech: CK_MECHANISM_TYPE) -> String {
         match mech {
             CKM_RSA_PKCS_KEY_PAIR_GEN => String::from(stringify!(CKM_RSA_PKCS_KEY_PAIR_GEN)),

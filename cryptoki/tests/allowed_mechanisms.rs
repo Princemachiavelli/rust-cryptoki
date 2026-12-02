@@ -4,7 +4,10 @@
 use std::mem::size_of;
 
 use cryptoki::{error::Error, mechanism::MechanismType, object::Attribute};
-use cryptoki_sys::{CKA_ALLOWED_MECHANISMS, CK_ATTRIBUTE, CK_MECHANISM_TYPE};
+use cryptoki_sys::{
+    CKA_ALLOWED_MECHANISMS, CKM_AES_CBC, CKM_AES_CTS, CKM_DES3_CBC_PAD, CKM_VENDOR_DEFINED,
+    CK_ATTRIBUTE, CK_MECHANISM_TYPE,
+};
 
 #[test]
 fn allowed_mechanisms_raw_length_is_measured_in_bytes() {
@@ -79,6 +82,33 @@ fn null_nonempty_allowed_mechanisms_value_is_rejected() {
     };
 
     assert!(matches!(Attribute::try_from(raw), Err(Error::InvalidValue)));
+}
+
+#[test]
+fn unnamed_allowed_mechanisms_are_kept_as_their_values() {
+    // One mechanism `MechanismType::try_from` accepts (CKM_AES_CBC), one with a constant it
+    // refuses (CKM_DES3_CBC_PAD), one with no constant at all (CKM_AES_CTS) and a vendor one.
+    let expected: Vec<CK_MECHANISM_TYPE> = vec![
+        CKM_AES_CBC,
+        CKM_DES3_CBC_PAD,
+        CKM_AES_CTS,
+        CKM_VENDOR_DEFINED | 0x1057,
+    ];
+    let mut backing = expected.clone();
+    let raw = CK_ATTRIBUTE {
+        type_: CKA_ALLOWED_MECHANISMS,
+        pValue: backing.as_mut_ptr().cast(),
+        ulValueLen: (backing.len() * size_of::<CK_MECHANISM_TYPE>())
+            .try_into()
+            .unwrap(),
+    };
+
+    let Attribute::AllowedMechanisms(decoded) = Attribute::try_from(raw).unwrap() else {
+        panic!("not an AllowedMechanisms attribute");
+    };
+    let decoded: Vec<CK_MECHANISM_TYPE> = decoded.into_iter().map(Into::into).collect();
+
+    assert_eq!(decoded, expected);
 }
 
 #[cfg(miri)]
